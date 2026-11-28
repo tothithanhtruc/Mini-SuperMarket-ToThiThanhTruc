@@ -49,7 +49,7 @@ Thiết lập cột Action cho cả 2 project thành Start:
 MiniSupermarket.API  Start
 MiniSupermarket.WinForms  Start
 Nhấn Apply  OK, sau đó nhấn F5 để khởi chạy đồng thời Web API (Swagger UI) và giao diện WinForms.
-Lưu ý: Đảm bảo số cổng (Port) trong BaseAddress (ví dụ: https://localhost:7123/api/) tại FormCategoryManagement.cs và FormCustomerManagement.cs trùng khớp với cổng HTTPS đang chạy của MiniSupermarket.API.
+Lưu ý: Đảm bảo số cổng (Port) trong BaseAddress (ví dụ: https://localhost:7153/api/) tại FormCategoryManagement.cs và FormCustomerManagement.cs trùng khớp với cổng HTTPS đang chạy của MiniSupermarket.API.
 👨‍💻 5. Tác giả
 Họ tên sinh viên:Tô Thị Thanh Trúc
 Mã sinh viên: 2124110273
