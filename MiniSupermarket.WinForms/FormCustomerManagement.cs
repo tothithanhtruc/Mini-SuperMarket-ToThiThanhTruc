@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -12,7 +13,12 @@ namespace MiniSupermarket.WinForms
     public partial class FormCustomerManagement : Form
     {
         // Sửa port theo địa chỉ API Swagger của bạn
-        private static readonly HttpClient _client = new HttpClient
+        private static readonly HttpClientHandler _handler = new HttpClientHandler
+        {
+            ServerCertificateCustomValidationCallback = (sender, cert, chain, errors) => true
+        };
+
+        private static readonly HttpClient _client = new HttpClient(_handler)
         {
             BaseAddress = new Uri("https://localhost:7153/api/")
         };
@@ -140,19 +146,67 @@ namespace MiniSupermarket.WinForms
         }
 
         // Tải dữ liệu khi mở Form
-        private async void FormCustomerManagement_Load(
-            object sender, EventArgs e)
+        private async void FormCustomerManagement_Load(object sender, EventArgs e)
         {
+            // Phân quyền giao diện: Chỉ Admin mới được phép thao tác nút Xóa khách hàng
+            if (SessionManager.CurrentRole != "Admin")
+            {
+                btnDelete.Enabled = false;
+                btnDelete.Text = "Xóa (Chỉ Admin)";
+            }
+
+            // Hiển thị thông tin vai trò đang đăng nhập trên tiêu đề Form
+            this.Text = $"Quản lý Khách hàng - Quyền hiện tại: {SessionManager.CurrentRole}";
+
             await LoadCustomersAsync();
+        }
+
+
+        private async Task<HttpResponseMessage> SendApiAsync(
+            HttpMethod method,
+            string endpoint,
+            object? data = null)
+        {
+            if (string.IsNullOrWhiteSpace(SessionManager.JwtToken))
+            {
+                throw new Exception("Bạn chưa đăng nhập hoặc không có JWT Token!");
+            }
+
+            using var request = new HttpRequestMessage(method, endpoint);
+            request.Headers.Authorization =
+                new AuthenticationHeaderValue("Bearer", SessionManager.JwtToken);
+
+            if (data != null)
+            {
+                request.Content = JsonContent.Create(data);
+            }
+
+            HttpResponseMessage response = await _client.SendAsync(request);
+
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                response.Dispose();
+                throw new Exception("Phiên làm việc hết hạn hoặc Token không hợp lệ!");
+            }
+
+            if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            {
+                response.Dispose();
+                throw new Exception("Bạn không có quyền thực hiện chức năng này!");
+            }
+
+            return response;
         }
 
         private async Task LoadCustomersAsync()
         {
             try
             {
+                using var response = await SendApiAsync(HttpMethod.Get, "customers");
+                response.EnsureSuccessStatusCode();
+
                 var customers =
-                    await _client.GetFromJsonAsync<List<CustomerDto>>(
-                        "customers");
+                    await response.Content.ReadFromJsonAsync<List<CustomerDto>>();
 
                 dgvCustomers.DataSource = customers;
             }
@@ -222,8 +276,8 @@ namespace MiniSupermarket.WinForms
 
             try
             {
-                var response =
-                    await _client.PostAsJsonAsync("customers", customer);
+                using var response =
+                    await SendApiAsync(HttpMethod.Post, "customers", customer);
 
                 if (response.IsSuccessStatusCode)
                 {
@@ -274,9 +328,8 @@ namespace MiniSupermarket.WinForms
 
             try
             {
-                var response =
-                    await _client.PutAsJsonAsync(
-                        $"customers/{id}", customer);
+                using var response =
+                    await SendApiAsync(HttpMethod.Put, $"customers/{id}", customer);
 
                 if (response.IsSuccessStatusCode)
                 {
@@ -319,8 +372,8 @@ namespace MiniSupermarket.WinForms
 
             try
             {
-                var response =
-                    await _client.DeleteAsync($"customers/{id}");
+                using var response =
+                    await SendApiAsync(HttpMethod.Delete, $"customers/{id}");
 
                 if (response.IsSuccessStatusCode)
                 {
@@ -352,10 +405,15 @@ namespace MiniSupermarket.WinForms
 
             try
             {
+                using var response = await SendApiAsync(
+                    HttpMethod.Get,
+                    "customers/search?keyword=" +
+                    Uri.EscapeDataString(keyword));
+
+                response.EnsureSuccessStatusCode();
+
                 var result =
-                    await _client.GetFromJsonAsync<List<CustomerDto>>(
-                        "customers/search?keyword=" +
-                        Uri.EscapeDataString(keyword));
+                    await response.Content.ReadFromJsonAsync<List<CustomerDto>>();
 
                 dgvCustomers.DataSource = result;
             }

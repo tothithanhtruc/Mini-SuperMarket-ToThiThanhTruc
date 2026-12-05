@@ -1,19 +1,88 @@
-﻿var builder = WebApplication.CreateBuilder(args);
+﻿
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
+using System.Text;
 
-// Thêm Controllers và dịch vụ Swagger Gen
+var builder = WebApplication.CreateBuilder(args);
+
+// 1. Cấu hình JWT
+var jwtSecret = builder.Configuration["JwtSettings:Secret"]
+    ?? "SupermarketSecretKeyDoAnMonHoc2026SecureString!!";
+
+// 2. Đăng ký Authentication
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme =
+        JwtBearerDefaults.AuthenticationScheme;
+
+    options.DefaultChallengeScheme =
+        JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    options.TokenValidationParameters =
+        new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+
+            IssuerSigningKey = new SymmetricSecurityKey(
+                Encoding.ASCII.GetBytes(jwtSecret)
+            ),
+
+            ValidateIssuer = false,
+            ValidateAudience = false
+        };
+});
+
+// 3. Đăng ký Authorization
+builder.Services.AddSwaggerGen(options =>
+{
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Nhập JWT Bearer token để gọi các API cần đăng nhập."
+    });
+
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+{
+    {
+        new OpenApiSecurityScheme
+        {
+            Reference = new OpenApiReference
+            {
+                Type = ReferenceType.SecurityScheme,
+                Id = "Bearer"
+            }
+        },
+        Array.Empty<string>()
+    }
+});
+});
+
+// 4. Đăng ký Controller và Swagger
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(); // Bắt buộc phải có dòng này
+builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
-// Cấu hình sử dụng Swagger ở môi trường phát triển
-if (app.Environment.IsDevelopment()) {
+// 5. Swagger
+if (app.Environment.IsDevelopment())
+{
     app.UseSwagger();
-    app.UseSwaggerUI(); // Bắt buộc phải có dòng này để bật giao diện web
+    app.UseSwaggerUI();
 }
 
 app.UseHttpsRedirection();
+
+// 6. Middleware bảo mật
+app.UseAuthentication();
 app.UseAuthorization();
+
+// 7. Map Controller
 app.MapControllers();
+
 app.Run();
