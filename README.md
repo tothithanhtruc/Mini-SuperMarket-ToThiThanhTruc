@@ -159,9 +159,9 @@ Thực hiện các kịch bản kiểm thử sau:
 
 Tài khoản mẫu được sử dụng theo bài thực hành:
 
-| Tên đăng nhập | Mật khẩu | Vai trò |
-|   `admin`     | `123456` | Admin   |
-|   `cashier`   | `123456` | Cashier |
+*| Tên đăng nhập | Mật khẩu | Vai trò |
+*|   `admin`     | `123456` | Admin   |
+*|   `cashier`   | `123456` | Cashier |
 
 ### 5.4. Kiểm thử trên giao diện WinForms
 
@@ -173,9 +173,8 @@ Tài khoản mẫu được sử dụng theo bài thực hành:
 
 ## 👨‍💻 6. Tác giả
 
-Họ tên sinh viên:** Tô Thị Thanh Trúc
-Mã sinh viên:** 2124110273
-Lớp học phần:** CCQ2411F
-
+Họ tên sinh viên: Tô Thị Thanh Trúc
+Mã sinh viên: 2124110273
+Lớp học phần: CCQ2411F
 ---
 **Kết quả:** Hoàn thành bài thực hành Buổi 2 – Tích hợp bảo mật JWT, xác thực người dùng, phân quyền Admin/Cashier và kết nối WinForms Client với Web API thông qua Bearer Token.
