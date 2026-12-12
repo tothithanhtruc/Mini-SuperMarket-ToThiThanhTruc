@@ -38,6 +38,7 @@ namespace MiniSupermarket.WinForms
         private Button btnUpdate = new Button();
         private Button btnDelete = new Button();
         private Button btnSearch = new Button();
+        private Button btnSwitchCategory = new Button();
 
         public FormCustomerManagement()
         {
@@ -119,6 +120,14 @@ namespace MiniSupermarket.WinForms
             btnSearch.SetBounds(780, 260, 100, 35);
             btnSearch.Click += btnSearch_Click;
             Controls.Add(btnSearch);
+
+            // Nút chuyển sang Quản lý Khách hàng
+            btnSwitchCategory.Text = "Quản lý Khách hàng";
+            btnSwitchCategory.Location = new Point(730, 10);
+            btnSwitchCategory.Size = new Size(180, 38);
+            btnSwitchCategory.Font = new Font("Segoe UI", 10);
+            btnSwitchCategory.Click += btnSwitchCategory_Click;
+            Controls.Add(btnSwitchCategory);
 
             dgvCustomers.SetBounds(40, 320, 940, 300);
             dgvCustomers.AutoSizeColumnsMode =
@@ -437,6 +446,12 @@ namespace MiniSupermarket.WinForms
             txtRewardPoints.Text = "0";
             cboMembershipRank.SelectedIndex = 0;
             txtCustomerName.Focus();
+        }
+
+        // Chuyển sang màn hình Quản lý Nhóm hàng
+        private void btnSwitchCategory_Click(object sender, EventArgs e)
+        {
+            this.Close();
         }
     }
 

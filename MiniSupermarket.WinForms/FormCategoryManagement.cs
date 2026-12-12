@@ -40,6 +40,8 @@ namespace MiniSupermarket.WinForms
         private Button btnDelete = new Button();
         private Button btnSearch = new Button();
 
+        private Button btnSwitchCustomer = new Button();
+
         public FormCategoryManagement()
         {
             InitializeComponent();
@@ -122,6 +124,14 @@ namespace MiniSupermarket.WinForms
             btnDelete.Font = new Font("Segoe UI", 10);
             btnDelete.Click += btnDelete_Click;
             Controls.Add(btnDelete);
+
+            // Nút chuyển sang Quản lý Khách hàng
+            btnSwitchCustomer.Text = "Quản lý Khách hàng";
+            btnSwitchCustomer.Location = new Point(730, 20);
+            btnSwitchCustomer.Size = new Size(180, 38);
+            btnSwitchCustomer.Font = new Font("Segoe UI", 10);
+            btnSwitchCustomer.Click += btnSwitchCustomer_Click;
+            Controls.Add(btnSwitchCustomer);
 
             // Tìm kiếm
             AddLabel("Tìm kiếm:", 80, 343);
@@ -594,6 +604,7 @@ namespace MiniSupermarket.WinForms
         // XÓA Ô NHẬP
         // =========================
 
+   
         private void ClearInputs()
         {
             txtId.Clear();
@@ -601,6 +612,15 @@ namespace MiniSupermarket.WinForms
             txtDescription.Clear();
 
             txtCategoryName.Focus();
+        }
+
+        // // Chuyển sang màn hình Quản lý Khách hàng
+        private void btnSwitchCustomer_Click(object sender, EventArgs e)
+        {
+            FormCustomerManagement frmcustomer = new FormCustomerManagement();
+            this.Hide();
+            frmcustomer.ShowDialog();
+            this.Show();
         }
     }
 
