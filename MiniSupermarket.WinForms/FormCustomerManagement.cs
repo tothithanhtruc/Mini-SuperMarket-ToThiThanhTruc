@@ -121,9 +121,9 @@ namespace MiniSupermarket.WinForms
             btnSearch.Click += btnSearch_Click;
             Controls.Add(btnSearch);
 
-            // Nút chuyển sang Quản lý Khách hàng
-            btnSwitchCategory.Text = "Quản lý Khách hàng";
-            btnSwitchCategory.Location = new Point(730, 10);
+            // Nút chuyển sang Quản lý Danh mục
+            btnSwitchCategory.Text = "Quản lý Danh mục";
+            btnSwitchCategory.Location = new Point(800, 10);
             btnSwitchCategory.Size = new Size(180, 38);
             btnSwitchCategory.Font = new Font("Segoe UI", 10);
             btnSwitchCategory.Click += btnSwitchCategory_Click;
