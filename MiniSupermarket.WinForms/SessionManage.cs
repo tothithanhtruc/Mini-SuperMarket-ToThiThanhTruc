@@ -12,6 +12,14 @@ namespace MiniSupermarket.WinForms
 
         // Lưu trữ vai trò người dùng (Admin / Cashier) để phân quyền giao diện
         public static string CurrentRole { get; set; } = string.Empty;
+        public static string CurrentUsername { get; set; } = string.Empty;
+
+        public static void Clear()
+        {
+            JwtToken = string.Empty;
+            CurrentRole = string.Empty;
+            CurrentUsername = string.Empty;
+        }
     }
 
     // Lớp dịch vụ hỗ trợ gọi API đăng nhập và gọi dữ liệu có gắn kèm Bearer Token
@@ -21,6 +29,7 @@ namespace MiniSupermarket.WinForms
         {
             BaseAddress = new Uri("https://localhost:7153/api/") // Nhớ chỉnh số Port khớp với API của bạn
         };
+        public static HttpClient Client => _client;
 
         // Hàm gọi API đăng nhập lấy Token
         public static async Task<bool> LoginAsync(string username, string password)
@@ -34,6 +43,7 @@ namespace MiniSupermarket.WinForms
                 using var doc = JsonDocument.Parse(jsonString);
                 SessionManager.JwtToken = doc.RootElement.GetProperty("token").GetString() ?? string.Empty;
                 SessionManager.CurrentRole = doc.RootElement.GetProperty("role").GetString() ?? string.Empty;
+                SessionManager.CurrentUsername = username;
                 return true;
             }
             return false;

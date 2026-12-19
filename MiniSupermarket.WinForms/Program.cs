@@ -13,11 +13,6 @@ namespace MiniSupermarket.WinForms
             ApplicationConfiguration.Initialize();
             
             Application.Run(new FormLogin());
-            //Danh mục
-            Application.Run(new FormCategoryManagement());
-            //Khách hàng
-            Application.Run(new FormCustomerManagement());
-
             
         }
     }

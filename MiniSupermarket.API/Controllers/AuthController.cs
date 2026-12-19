@@ -3,6 +3,11 @@ using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using MiniSupermarket.API.Data;
+using Microsoft.EntityFrameworkCore;
+using MiniSupermarket.API.Models;
+using System.Security.Cryptography;
+using MiniSupermarket.API.Security;
 
 namespace MiniSupermarket.API.Controllers
 {
@@ -11,26 +16,23 @@ namespace MiniSupermarket.API.Controllers
     public class AuthController : ControllerBase
     {
         private readonly IConfiguration _configuration;
+        private readonly SupermarketDbContext _db;
 
-        public AuthController(IConfiguration configuration)
+        public AuthController(IConfiguration configuration, SupermarketDbContext db)
         {
             _configuration = configuration;
+            _db = db;
         }
 
         // Endpoint Đăng nhập: POST /api/auth/login
         [HttpPost("login")]
-        public IActionResult Login([FromBody] LoginRequestDto request)
+        public async Task<IActionResult> Login([FromBody] LoginRequestDto request)
         {
-            // Kiểm tra tài khoản mẫu (Trong thực tế sẽ truy vấn qua EF Core / SQL Server)
-            if (request.Username == "admin" && request.Password == "123456")
+            var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Username == request.Username);
+            if (user is { IsActive: true } && PasswordUtility.Verify(request.Password, user.PasswordHash))
             {
-                var token = GenerateJwtToken(request.Username, "Admin");
-                return Ok(new { success = true, token = token, role = "Admin" });
-            }
-            else if (request.Username == "cashier" && request.Password == "123456")
-            {
-                var token = GenerateJwtToken(request.Username, "Cashier");
-                return Ok(new { success = true, token = token, role = "Cashier" });
+                var token = GenerateJwtToken(user.Username, user.Role);
+                return Ok(new { success = true, token, role = user.Role, fullName = user.FullName });
             }
 
             // Trả về mã 401 nếu sai thông tin đăng nhập

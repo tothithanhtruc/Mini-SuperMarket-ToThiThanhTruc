@@ -50,14 +50,11 @@ namespace MiniSupermarket.WinForms
                         MessageBoxIcon.Information
                     );
 
-                    FormCategoryManagement mainForm =
-                        new FormCategoryManagement();
-
                     Hide();
-
-                    mainForm.ShowDialog();
-
-                    Close();
+                    using (var mainForm = new FormMainShell(SessionManager.CurrentUsername, SessionManager.CurrentRole))
+                        mainForm.ShowDialog();
+                    SessionManager.Clear();
+                    Show();
                 }
                 else
                 {
