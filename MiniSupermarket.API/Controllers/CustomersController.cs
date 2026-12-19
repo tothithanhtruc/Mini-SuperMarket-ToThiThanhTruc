@@ -32,6 +32,18 @@ namespace MiniSupermarket.API.Controllers
             return Ok(customer);
         }
 
+        [HttpGet("phone/{phone}")]
+        public async Task<IActionResult> GetByPhone(string phone)
+        {
+            var normalized = phone.Trim();
+            var customer = await _context.Customers
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.PhoneNumber == normalized);
+            if (customer == null)
+                return NotFound(new { message = "Không tìm thấy khách hàng với số điện thoại này!" });
+            return Ok(customer);
+        }
+
         [HttpGet("search")]
         public async Task<IActionResult> Search([FromQuery] string keyword)
         {

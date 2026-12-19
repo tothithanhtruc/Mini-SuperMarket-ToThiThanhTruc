@@ -83,6 +83,7 @@ namespace MiniSupermarket.WinForms
 
             AddLabel("Điểm thưởng:", 500, 90);
             txtRewardPoints.SetBounds(620, 85, 250, 28);
+            txtRewardPoints.Text = "0";
             Controls.Add(txtRewardPoints);
 
             AddLabel("Hạng thành viên:", 500, 130);
@@ -157,8 +158,14 @@ namespace MiniSupermarket.WinForms
         // Tải dữ liệu khi mở Form
         private async void FormCustomerManagement_Load(object sender, EventArgs e)
         {
+            // Ẩn nút đóng form khi đang nhúng bên trong FormMainShell
+            if (!TopLevel)
+            {
+                btnSwitchCategory.Visible = false;
+            }
+
             // Phân quyền giao diện: Chỉ Admin mới được phép thao tác nút Xóa khách hàng
-            if (SessionManager.CurrentRole != "Admin")
+            if (!string.Equals(SessionManager.CurrentRole, "Admin", StringComparison.OrdinalIgnoreCase))
             {
                 btnDelete.Enabled = false;
                 btnDelete.Text = "Xóa (Chỉ Admin)";

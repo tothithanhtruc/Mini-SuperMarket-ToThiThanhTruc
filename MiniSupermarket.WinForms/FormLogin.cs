@@ -10,6 +10,7 @@ namespace MiniSupermarket.WinForms
         public FormLogin()
         {
             InitializeComponent();
+            AcceptButton = btnLogin;
         }
 
         private async void btnLogin_Click(object? sender, EventArgs e)
@@ -54,7 +55,9 @@ namespace MiniSupermarket.WinForms
                     using (var mainForm = new FormMainShell(SessionManager.CurrentUsername, SessionManager.CurrentRole))
                         mainForm.ShowDialog();
                     SessionManager.Clear();
+                    txtPass.Clear();
                     Show();
+                    txtPass.Focus();
                 }
                 else
                 {

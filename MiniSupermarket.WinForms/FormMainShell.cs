@@ -1,7 +1,5 @@
-﻿
-using System;
+﻿using System;
 using System.Drawing;
-using System.Reflection;
 using System.Windows.Forms;
 
 namespace MiniSupermarket.WinForms
@@ -9,402 +7,319 @@ namespace MiniSupermarket.WinForms
     public partial class FormMainShell : Form
     {
         // Màu giao diện
-        private readonly Color sidebarColor =
-            Color.FromArgb(24, 30, 48);
-
-        private readonly Color activeColor =
-            Color.FromArgb(41, 100, 180);
-
-        private readonly Color contentColor =
-            Color.FromArgb(244, 245, 247);
+        private readonly Color sidebarColor = Color.FromArgb(24, 30, 48);
+        private readonly Color activeColor = Color.FromArgb(41, 100, 180);
+        private readonly Color contentColor = Color.FromArgb(244, 245, 247);
 
         // Các thành phần giao diện
-        private Panel panelSidebar;
-        private Panel panelTopHeader;
-        private Panel panelMainContent;
-        private Panel panelFooter;
+        private Panel panelSidebar = null!;
+        private Panel panelTopHeader = null!;
+        private Panel panelMainContent = null!;
+        private Panel panelUserFooter = null!;
 
-        private Label lblLogo;
-        private Label lblTitle;
-        private Label lblUserInfo;
+        private Label lblLogo = null!;
+        private Label lblTitle = null!;
+        private Label lblUserInfo = null!;
 
-        private Button btnPOS;
-        private Button btnCategory;
-        private Button btnProduct;
-        private Button btnCustomer;
-        private Button btnReports;
-        private Button btnUserManage;
-        private Button btnLogout;
+        private Button btnPOS = null!;
+        private Button btnCategory = null!;
+        private Button btnProduct = null!;
+        private Button btnCustomer = null!;
+        private Button btnReports = null!;
+        private Button btnUserManage = null!;
+        private Button btnLogout = null!;
 
-        private Form activeForm;
+        // Biến lưu trữ Form con đang được kích hoạt hiển thị
+        private Form? _activeForm = null;
 
         // Thông tin người đăng nhập
-        private string username;
-        private string role;
+        private readonly string _username;
+        private readonly string _role;
 
-        // Constructor mặc định
+        // Constructor mặc định (lấy từ SessionManager nếu có)
         public FormMainShell()
-            : this("Admin", "Admin")
+            : this(
+                string.IsNullOrWhiteSpace(SessionManager.CurrentUsername) ? "admin" : SessionManager.CurrentUsername,
+                string.IsNullOrWhiteSpace(SessionManager.CurrentRole) ? "Admin" : SessionManager.CurrentRole)
         {
         }
 
-        // Constructor nhận thông tin tài khoản
+        // Constructor nhận thông tin tài khoản sau khi đăng nhập
         public FormMainShell(string username, string role)
         {
-            this.username = username;
-            this.role = role;
+            _username = username;
+            _role = role;
+
+            // Đồng bộ phiên đăng nhập khi khởi tạo trực tiếp
+            SessionManager.CurrentUsername = username;
+            SessionManager.CurrentRole = role;
 
             InitializeShell();
-            ApplyRolePermissions();
-            OpenDefaultScreen();
+            Load += FormMainShell_Load;
         }
 
-        // Khởi tạo giao diện
+        private void FormMainShell_Load(object? sender, EventArgs e)
+        {
+            // 1. Hiển thị thông tin phiên người dùng đăng nhập
+            lblUserInfo.Text = $"Nhân viên: {SessionManager.CurrentUsername} | Vai trò: [{SessionManager.CurrentRole}]";
+            PositionUserInfo();
+
+            // 2. Kích hoạt phân quyền giao diện theo vai trò (Role-Based Access)
+            ApplyRolePermissions(SessionManager.CurrentRole);
+
+            // 3. Mở màn hình mặc định tương ứng với vai trò
+            if (!IsDisposed)
+            {
+                OpenDefaultScreenByRole(SessionManager.CurrentRole);
+            }
+        }
+
+        // Khởi tạo giao diện Shell đơn khung
         private void InitializeShell()
         {
-            this.Text =
-                "Hệ thống Quản lý Bán lẻ & Tồn kho Siêu thị Mini";
-
-            this.Size = new Size(1280, 720);
-            this.MinimumSize = new Size(1000, 600);
-            this.StartPosition = FormStartPosition.CenterScreen;
-            this.BackColor = Color.White;
+            Text = "Hệ thống Quản lý Bán lẻ & Tồn kho Siêu thị Mini";
+            Size = new Size(1280, 720);
+            MinimumSize = new Size(1000, 600);
+            StartPosition = FormStartPosition.CenterScreen;
+            BackColor = Color.White;
 
             CreateSidebar();
             CreateHeader();
             CreateMainContent();
+
             Resize += (_, _) => LayoutShell();
             LayoutShell();
         }
 
-        // Đặt Header và vùng nghiệp vụ bên phải Sidebar để các Form con
-        // không bị Sidebar che khi được nhúng vào panelMainContent.
+        // Đặt Header và vùng nghiệp vụ bên phải Sidebar để tránh chồng lấp
         private void LayoutShell()
         {
-            if (panelSidebar == null || panelTopHeader == null || panelMainContent == null) return;
-
             const int sidebarWidth = 230;
             const int headerHeight = 60;
+
             panelSidebar.SetBounds(0, 0, sidebarWidth, ClientSize.Height);
             panelTopHeader.SetBounds(sidebarWidth, 0, Math.Max(0, ClientSize.Width - sidebarWidth), headerHeight);
-            panelMainContent.SetBounds(sidebarWidth, headerHeight,
-                Math.Max(0, ClientSize.Width - sidebarWidth), Math.Max(0, ClientSize.Height - headerHeight));
-            panelSidebar.BringToFront();
-            panelTopHeader.BringToFront();
+            panelMainContent.SetBounds(
+                sidebarWidth,
+                headerHeight,
+                Math.Max(0, ClientSize.Width - sidebarWidth),
+                Math.Max(0, ClientSize.Height - headerHeight));
+
             panelMainContent.SendToBack();
+            panelTopHeader.BringToFront();
             panelSidebar.BringToFront();
+            PositionUserInfo();
         }
 
-        // Tạo thanh Sidebar
+        private void PositionUserInfo()
+        {
+            if (panelTopHeader == null || lblUserInfo == null) return;
+            lblUserInfo.Location = new Point(
+                Math.Max(20, panelTopHeader.ClientSize.Width - lblUserInfo.Width - 20),
+                20);
+        }
+
+        // Tạo thanh điều hướng bên trái
         private void CreateSidebar()
         {
-            panelSidebar = new Panel();
-
-            panelSidebar.Dock = DockStyle.None;
-            panelSidebar.Width = 230;
-            panelSidebar.BackColor = sidebarColor;
-
-            this.Controls.Add(panelSidebar);
+            panelSidebar = new Panel
+            {
+                Dock = DockStyle.None,
+                Width = 230,
+                BackColor = sidebarColor
+            };
+            Controls.Add(panelSidebar);
 
             // Logo
-            lblLogo = new Label();
-
-            lblLogo.Text = "MiniMart POS";
-            lblLogo.Font = new Font(
-                "Segoe UI", 16, FontStyle.Bold);
-
-            lblLogo.ForeColor = Color.White;
-            lblLogo.AutoSize = true;
-            lblLogo.Location = new Point(20, 25);
-
+            lblLogo = new Label
+            {
+                Text = "🛒 MiniMart POS",
+                Font = new Font("Segoe UI", 14, FontStyle.Bold),
+                ForeColor = Color.White,
+                AutoSize = true,
+                Location = new Point(18, 22)
+            };
             panelSidebar.Controls.Add(lblLogo);
 
-            // Các nút chức năng
-            btnPOS = CreateMenuButton(
-                "Bán hàng (POS)", 100);
+            // Các nút menu điều hướng
+            btnPOS = CreateMenuButton("🛒  Bán hàng (POS)", 90);
+            btnCategory = CreateMenuButton("📁  Quản lý Danh mục", 140);
+            btnProduct = CreateMenuButton("📦  Quản lý Sản phẩm", 190);
+            btnCustomer = CreateMenuButton("👥  Quản lý Khách hàng", 240);
+            btnReports = CreateMenuButton("📊  Báo cáo Doanh thu", 290);
+            btnUserManage = CreateMenuButton("🛡  Quản trị Tài khoản", 340);
 
-            btnCategory = CreateMenuButton(
-                "Quản lý Danh mục", 150);
+            btnPOS.Click += btnPOS_Click;
+            btnCategory.Click += btnCategory_Click;
+            btnProduct.Click += btnProduct_Click;
+            btnCustomer.Click += btnCustomer_Click;
+            btnReports.Click += btnReports_Click;
+            btnUserManage.Click += btnUserManage_Click;
 
-            btnProduct = CreateMenuButton(
-                "Quản lý Sản phẩm", 200);
+            // Đường phân cách nhẹ phía trên footer
+            var separator = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 1,
+                BackColor = Color.FromArgb(48, 58, 86)
+            };
+            panelSidebar.Controls.Add(separator);
 
-            btnCustomer = CreateMenuButton(
-                "Quản lý Khách hàng", 250);
+            // Khu vực đăng xuất ở đáy Sidebar
+            panelUserFooter = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 60,
+                BackColor = sidebarColor
+            };
+            panelSidebar.Controls.Add(panelUserFooter);
 
-            btnReports = CreateMenuButton(
-                "Báo cáo Doanh thu", 300);
-
-            btnUserManage = CreateMenuButton(
-                "Quản trị Tài khoản", 350);
-
-            btnPOS.Click += (s, e) =>
-                OpenChildForm("FormPOS",
-                    "BÁN HÀNG (POS)", btnPOS);
-
-            btnCategory.Click += (s, e) =>
-                OpenChildForm("FormCategoryManagement",
-                    "QUẢN LÝ DANH MỤC", btnCategory);
-
-            btnProduct.Click += (s, e) =>
-                OpenChildForm("FormProductManagement",
-                    "QUẢN LÝ SẢN PHẨM", btnProduct);
-
-            btnCustomer.Click += (s, e) =>
-                OpenChildForm("FormCustomerManagement",
-                    "QUẢN LÝ KHÁCH HÀNG", btnCustomer);
-
-            btnReports.Click += (s, e) =>
-                OpenChildForm("FormQuickReport",
-                    "BÁO CÁO DOANH THU", btnReports);
-
-            btnUserManage.Click += (s, e) =>
-                OpenChildForm("FormUserManagement",
-                    "QUẢN TRỊ TÀI KHOẢN", btnUserManage);
-
-            // Khu vực đăng xuất
-            panelFooter = new Panel();
-
-            panelFooter.Dock = DockStyle.Bottom;
-            panelFooter.Height = 65;
-            panelFooter.BackColor = sidebarColor;
-
-            panelSidebar.Controls.Add(panelFooter);
-
-            btnLogout = new Button();
-
-            btnLogout.Text = "Đăng xuất";
-            btnLogout.Dock = DockStyle.Fill;
-            btnLogout.FlatStyle = FlatStyle.Flat;
+            btnLogout = new Button
+            {
+                Text = "🚪  Đăng xuất",
+                Dock = DockStyle.Fill,
+                FlatStyle = FlatStyle.Flat,
+                ForeColor = Color.White,
+                BackColor = sidebarColor,
+                Font = new Font("Segoe UI", 10),
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(14, 0, 0, 0),
+                Cursor = Cursors.Hand
+            };
             btnLogout.FlatAppearance.BorderSize = 0;
-            btnLogout.ForeColor = Color.White;
-            btnLogout.BackColor = sidebarColor;
-            btnLogout.Font = new Font("Segoe UI", 10);
-
+            btnLogout.FlatAppearance.MouseOverBackColor = Color.FromArgb(160, 45, 55);
             btnLogout.Click += btnLogout_Click;
 
-            panelFooter.Controls.Add(btnLogout);
+            panelUserFooter.Controls.Add(btnLogout);
         }
 
-        // Tạo nút menu
-        private Button CreateMenuButton(
-            string text, int top)
+        private Button CreateMenuButton(string text, int top)
         {
-            Button btn = new Button();
-
-            btn.Text = text;
-            btn.Size = new Size(220, 45);
-            btn.Location = new Point(5, top);
-
-            btn.FlatStyle = FlatStyle.Flat;
+            var btn = new Button
+            {
+                Text = text,
+                Size = new Size(220, 45),
+                Location = new Point(5, top),
+                FlatStyle = FlatStyle.Flat,
+                ForeColor = Color.White,
+                BackColor = sidebarColor,
+                Font = new Font("Segoe UI", 10),
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(10, 0, 0, 0),
+                Cursor = Cursors.Hand
+            };
             btn.FlatAppearance.BorderSize = 0;
-
-            btn.ForeColor = Color.White;
-            btn.BackColor = sidebarColor;
-
-            btn.Font = new Font("Segoe UI", 10);
-            btn.TextAlign = ContentAlignment.MiddleLeft;
-            btn.Cursor = Cursors.Hand;
+            btn.FlatAppearance.MouseOverBackColor = Color.FromArgb(35, 48, 78);
 
             panelSidebar.Controls.Add(btn);
-
             return btn;
         }
 
-        // Tạo Header
+        // Tạo Header trên cùng
         private void CreateHeader()
         {
-            panelTopHeader = new Panel();
+            panelTopHeader = new Panel
+            {
+                Dock = DockStyle.None,
+                Height = 60,
+                BackColor = Color.White
+            };
+            Controls.Add(panelTopHeader);
 
-            panelTopHeader.Dock = DockStyle.None;
-            panelTopHeader.Height = 60;
-            panelTopHeader.BackColor = Color.White;
+            var borderBottom = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 1,
+                BackColor = Color.FromArgb(226, 232, 240)
+            };
+            panelTopHeader.Controls.Add(borderBottom);
 
-            this.Controls.Add(panelTopHeader);
-
-            lblTitle = new Label();
-
-            lblTitle.Text = "BÀN LÀM VIỆC HỆ THỐNG";
-            lblTitle.Font = new Font(
-                "Segoe UI", 14, FontStyle.Bold);
-
-            lblTitle.AutoSize = true;
-            lblTitle.Location = new Point(20, 17);
-
+            lblTitle = new Label
+            {
+                Text = "BÀN LÀM VIỆC HỆ THỐNG",
+                Font = new Font("Segoe UI", 14, FontStyle.Bold),
+                ForeColor = Color.FromArgb(24, 30, 48),
+                AutoSize = true,
+                Location = new Point(20, 17)
+            };
             panelTopHeader.Controls.Add(lblTitle);
 
-            lblUserInfo = new Label();
-
-            lblUserInfo.Text =
-                "Nhân viên: " + username +
-                " | Vai trò: " + role;
-
-            lblUserInfo.Font =
-                new Font("Segoe UI", 10);
-
-            lblUserInfo.AutoSize = true;
-            lblUserInfo.Anchor =
-                AnchorStyles.Top | AnchorStyles.Right;
-
+            lblUserInfo = new Label
+            {
+                Text = $"Nhân viên: {_username} | Vai trò: [{_role}]",
+                Font = new Font("Segoe UI", 10),
+                ForeColor = Color.FromArgb(71, 85, 105),
+                AutoSize = true,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
             panelTopHeader.Controls.Add(lblUserInfo);
 
-            panelTopHeader.Resize += (s, e) =>
-            {
-                lblUserInfo.Location = new Point(
-                    panelTopHeader.ClientSize.Width
-                    - lblUserInfo.Width - 20,
-                    22
-                );
-            };
-
-            lblUserInfo.Location = new Point(
-                800, 22);
+            panelTopHeader.Resize += (_, _) => PositionUserInfo();
         }
 
-        // Tạo vùng nội dung
+        // Tạo vùng hiển thị nội dung trung tâm
         private void CreateMainContent()
         {
-            panelMainContent = new Panel();
-
-            panelMainContent.Dock = DockStyle.None;
-            panelMainContent.BackColor = contentColor;
-
-            this.Controls.Add(panelMainContent);
-
-            // Màn hình chào mừng
-            ShowWelcomeScreen();
-        }
-
-        // Hiển thị màn hình chào mừng
-        private void ShowWelcomeScreen()
-        {
-            panelMainContent.Controls.Clear();
-
-            Label lblWelcome = new Label();
-
-            lblWelcome.Text =
-                "CHÀO MỪNG ĐẾN VỚI HỆ THỐNG MINIMART POS";
-
-            lblWelcome.Font = new Font(
-                "Segoe UI", 20, FontStyle.Bold);
-
-            lblWelcome.ForeColor =
-                Color.FromArgb(24, 30, 48);
-
-            lblWelcome.AutoSize = true;
-
-            lblWelcome.Location = new Point(100, 100);
-
-            panelMainContent.Controls.Add(lblWelcome);
-        }
-
-        // Nhúng Form con
-        private void OpenChildForm(
-            string formName,
-            string title,
-            Button selectedButton)
-        {
-            HighlightActiveButton(selectedButton);
-
-            // Đóng Form đang mở
-            if (activeForm != null)
+            panelMainContent = new Panel
             {
-                activeForm.Close();
-                activeForm.Dispose();
-                activeForm = null;
-            }
-
-            panelMainContent.Controls.Clear();
-
-            lblTitle.Text = title;
-
-            // Tìm Form theo tên
-            Type formType = Assembly.GetExecutingAssembly()
-                .GetType("MiniSupermarket.WinForms." + formName);
-
-            if (formType != null &&
-                typeof(Form).IsAssignableFrom(formType))
-            {
-                try
-                {
-                    Form childForm =
-                        Activator.CreateInstance(formType) as Form;
-
-                    if (childForm != null)
-                    {
-                        activeForm = childForm;
-
-                        childForm.TopLevel = false;
-                        childForm.FormBorderStyle =
-                            FormBorderStyle.None;
-
-                        childForm.Dock = DockStyle.Fill;
-
-                        panelMainContent.Controls.Add(childForm);
-
-                        childForm.Show();
-                        return;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show(
-                        "Không thể mở màn hình: " + ex.Message);
-                }
-            }
-
-            // Nếu Form chưa tồn tại
-            Label lblMessage = new Label();
-
-            lblMessage.Text =
-                "Màn hình " + title +
-                "\n\nChức năng đang được xây dựng.";
-
-            lblMessage.Font =
-                new Font("Segoe UI", 16, FontStyle.Bold);
-
-            lblMessage.AutoSize = true;
-            lblMessage.Location = new Point(100, 100);
-
-            panelMainContent.Controls.Add(lblMessage);
-        }
-
-        // Đổi màu nút đang chọn
-        private void HighlightActiveButton(
-            Button activeButton)
-        {
-            Button[] buttons =
-            {
-                btnPOS,
-                btnCategory,
-                btnProduct,
-                btnCustomer,
-                btnReports,
-                btnUserManage
+                Dock = DockStyle.None,
+                BackColor = contentColor
             };
+            Controls.Add(panelMainContent);
+        }
 
-            foreach (Button btn in buttons)
+        /// <summary>
+        /// Hàm nhúng động một Form con vào vùng panelMainContent
+        /// </summary>
+        private void OpenChildForm(Form childForm, string screenTitle, Button senderButton)
+        {
+            // Đóng form con cũ nếu đang mở để giải phóng bộ nhớ
+            if (_activeForm != null)
             {
-                btn.BackColor = sidebarColor;
+                _activeForm.Close();
+                _activeForm.Dispose();
+                _activeForm = null;
             }
 
+            HighlightActiveButton(senderButton);
+
+            _activeForm = childForm;
+            childForm.TopLevel = false;                       // Bỏ thuộc tính cửa sổ độc lập cấp cao nhất
+            childForm.FormBorderStyle = FormBorderStyle.None; // Bỏ viền và thanh điều khiển Windows
+            childForm.Dock = DockStyle.Fill;                  // Tràn toàn bộ vùng panelMainContent
+
+            panelMainContent.Controls.Clear();
+            panelMainContent.Controls.Add(childForm);
+            panelMainContent.Tag = childForm;
+
+            lblTitle.Text = screenTitle;                      // Đồng bộ tên màn hình trên Header
+            childForm.BringToFront();
+            childForm.Show();
+        }
+
+        /// <summary>
+        /// Làm nổi bật nút menu bên Sidebar đang được chọn
+        /// </summary>
+        private void HighlightActiveButton(Button activeButton)
+        {
+            foreach (Control ctrl in panelSidebar.Controls)
+            {
+                if (ctrl is Button btn && btn != btnLogout)
+                {
+                    btn.BackColor = sidebarColor;
+                }
+            }
             activeButton.BackColor = activeColor;
         }
 
-        // Phân quyền giao diện
-        private void ApplyRolePermissions()
+        /// <summary>
+        /// Phân định quyền truy cập hiển thị theo vai trò người dùng
+        /// </summary>
+        private void ApplyRolePermissions(string role)
         {
-            string currentRole =
-                role.Trim().ToUpperInvariant();
+            string normalizedRole = (role ?? string.Empty).Trim().ToUpperInvariant();
 
-            btnPOS.Visible = false;
-            btnCategory.Visible = false;
-            btnProduct.Visible = false;
-            btnCustomer.Visible = false;
-            btnReports.Visible = false;
-            btnUserManage.Visible = false;
-
-            switch (currentRole)
+            switch (normalizedRole)
             {
                 case "ADMIN":
                     btnPOS.Visible = true;
@@ -418,62 +333,150 @@ namespace MiniSupermarket.WinForms
                 case "CASHIER":
                     btnPOS.Visible = true;
                     btnCustomer.Visible = true;
+                    btnCategory.Visible = false;
+                    btnProduct.Visible = false;
+                    btnReports.Visible = false;
+                    btnUserManage.Visible = false;
                     break;
 
                 case "WAREHOUSE":
+                    btnPOS.Visible = false;
+                    btnCustomer.Visible = false;
+                    btnReports.Visible = false;
+                    btnUserManage.Visible = false;
                     btnCategory.Visible = true;
                     btnProduct.Visible = true;
                     break;
 
                 default:
                     MessageBox.Show(
-                        "Vai trò tài khoản không hợp lệ!");
-
-                    this.Close();
+                        "Tài khoản chưa được cấp quyền hạn hợp lệ!",
+                        "Cảnh báo",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                    Close();
                     break;
             }
         }
 
-        // Màn hình mặc định
-        private void OpenDefaultScreen()
+        /// <summary>
+        /// Điều hướng ngay vào màn hình đúng chuyên môn của từng vai trò
+        /// </summary>
+        private void OpenDefaultScreenByRole(string role)
         {
-            switch (role.Trim().ToUpperInvariant())
+            switch ((role ?? string.Empty).Trim().ToUpperInvariant())
             {
                 case "ADMIN":
-                    btnCategory.PerformClick();
-                    break;
-
-                case "CASHIER":
-                    btnPOS.PerformClick();
+                    OpenChildForm(new FormCategoryManagement(), "QUẢN LÝ DANH MỤC NHÓM HÀNG", btnCategory);
                     break;
 
                 case "WAREHOUSE":
-                    btnProduct.PerformClick();
+                    OpenChildForm(new FormProductManagement(), "QUẢN LÝ THÔNG TIN SẢN PHẨM & KHO HÀNG", btnProduct);
+                    break;
+
+                case "CASHIER":
+                    OpenChildForm(new FormPOS(), "HỆ THỐNG QUẦY BÁN HÀNG & THU NGÂN (POS)", btnPOS);
                     break;
             }
         }
 
-        // Đăng xuất
-        private void btnLogout_Click(
-            object sender, EventArgs e)
+        private static bool HasRole(params string[] allowedRoles)
         {
-            DialogResult result = MessageBox.Show(
-                "Bạn có chắc chắn muốn đăng xuất?",
+            string current = (SessionManager.CurrentRole ?? string.Empty).Trim();
+            foreach (string allowed in allowedRoles)
+            {
+                if (string.Equals(current, allowed, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
+        // 1. Quản lý Danh mục (Admin & Warehouse)
+        private void btnCategory_Click(object? sender, EventArgs e)
+        {
+            if (!HasRole("Admin", "Warehouse"))
+            {
+                MessageBox.Show("Bạn không có quyền quản lý danh mục hàng hóa!", "Từ chối", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                return;
+            }
+            OpenChildForm(new FormCategoryManagement(), "QUẢN LÝ DANH MỤC NHÓM HÀNG", btnCategory);
+        }
+
+        // 2. Bán hàng POS (Admin & Cashier)
+        private void btnPOS_Click(object? sender, EventArgs e)
+        {
+            if (!HasRole("Admin", "Cashier"))
+            {
+                MessageBox.Show("Bạn không có quyền truy cập màn hình bán hàng (POS)!", "Từ chối", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                return;
+            }
+            OpenChildForm(new FormPOS(), "HỆ THỐNG QUẦY BÁN HÀNG & THU NGÂN (POS)", btnPOS);
+        }
+
+        // 3. Quản lý Sản phẩm (Admin & Warehouse)
+        private void btnProduct_Click(object? sender, EventArgs e)
+        {
+            if (!HasRole("Admin", "Warehouse"))
+            {
+                MessageBox.Show("Bạn không có quyền quản lý sản phẩm và kho hàng!", "Từ chối", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                return;
+            }
+            OpenChildForm(new FormProductManagement(), "QUẢN LÝ THÔNG TIN SẢN PHẨM & KHO HÀNG", btnProduct);
+        }
+
+        // 4. Quản lý Khách hàng (Admin & Cashier)
+        private void btnCustomer_Click(object? sender, EventArgs e)
+        {
+            if (!HasRole("Admin", "Cashier"))
+            {
+                MessageBox.Show("Bạn không có quyền quản lý khách hàng thành viên!", "Từ chối", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                return;
+            }
+            OpenChildForm(new FormCustomerManagement(), "QUẢN LÝ KHÁCH HÀNG & TÍCH ĐIỂM", btnCustomer);
+        }
+
+        // 5. Báo cáo Doanh thu (Chỉ Admin - Bảo vệ hai lớp Defense-in-Depth)
+        private void btnReports_Click(object? sender, EventArgs e)
+        {
+            if (!HasRole("Admin"))
+            {
+                MessageBox.Show("Bạn không có quyền xem dữ liệu tài chính của siêu thị!", "Từ chối", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                return;
+            }
+            OpenChildForm(new FormQuickReport(), "BÁO CÁO DOANH THU & HIỆU SUẤT CA BÁN", btnReports);
+        }
+
+        // 6. Quản trị Tài khoản Người dùng (Chỉ Admin)
+        private void btnUserManage_Click(object? sender, EventArgs e)
+        {
+            if (!HasRole("Admin"))
+            {
+                MessageBox.Show("Chỉ quản trị viên (Admin) mới được quản trị tài khoản!", "Từ chối", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                return;
+            }
+            OpenChildForm(new FormUserManagement(), "QUẢN TRỊ TÀI KHOẢN VÀ PHÂN QUYỀN HỆ THỐNG", btnUserManage);
+        }
+
+        // Sự kiện Đăng xuất phiên làm việc
+        private void btnLogout_Click(object? sender, EventArgs e)
+        {
+            var confirm = MessageBox.Show(
+                "Bạn có chắc chắn muốn đăng xuất phiên làm việc?",
                 "Xác nhận",
                 MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question
-            );
+                MessageBoxIcon.Question);
 
-            if (result == DialogResult.Yes)
+            if (confirm == DialogResult.Yes)
             {
-                if (activeForm != null)
+                if (_activeForm != null)
                 {
-                    activeForm.Close();
-                    activeForm.Dispose();
-                    activeForm = null;
+                    _activeForm.Close();
+                    _activeForm.Dispose();
+                    _activeForm = null;
                 }
 
-                this.Close();
+                SessionManager.Clear();
+                Close();
             }
         }
     }

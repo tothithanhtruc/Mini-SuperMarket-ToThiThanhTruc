@@ -295,8 +295,14 @@ namespace MiniSupermarket.WinForms
             object? sender,
             EventArgs e)
         {
+            // Ẩn nút mở cửa sổ rời khi đang nhúng bên trong FormMainShell
+            if (!TopLevel)
+            {
+                btnSwitchCustomer.Visible = false;
+            }
+
             // Phân quyền giao diện: Chỉ Admin mới được phép thao tác nút Xóa danh mục
-            if (SessionManager.CurrentRole != "Admin")
+            if (!string.Equals(SessionManager.CurrentRole, "Admin", StringComparison.OrdinalIgnoreCase))
             {
                 btnDelete.Enabled = false;
                 btnDelete.Text = "Xóa (Chỉ Admin)";
