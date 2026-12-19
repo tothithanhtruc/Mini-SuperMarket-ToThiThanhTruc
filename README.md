@@ -93,9 +93,9 @@ dotnet ef database update --project MiniSupermarket.API\MiniSupermarket.API.cspr
 
 | Tài khoản | Mật khẩu | Vai trò |
 |---|---|---|
-| admin | 123456 | Admin |
-| cashier | 123456 | Cashier |
-
+| admin | anlac@123 | Admin |
+| cashier01 | cashier@123 | Cashier |
+| warehouse01 | wh@123 | Cashier |
 **Swagger:** `https://localhost:7153/swagger`
 
 ## 📂 7. Cấu trúc thư mục Solution
