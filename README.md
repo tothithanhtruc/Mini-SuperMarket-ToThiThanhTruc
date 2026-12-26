@@ -2,85 +2,142 @@
 
 ## Siêu thị Mini Thực phẩm Chay An Lạc
 
-Đồ án tổ chức theo mô hình client–server. ASP.NET Core Web API cung cấp các tài nguyên REST qua HTTP/JSON kết nối SQL Server qua Entity Framework Core; ứng dụng Windows Forms gọi API bằng `HttpClient` và đính kèm JWT Bearer token sau khi đăng nhập.
+Đồ án được xây dựng theo mô hình Client–Server. ASP.NET Core Web API cung cấp các dịch vụ thông qua giao thức HTTP và dữ liệu JSON, kết nối với SQL Server bằng Entity Framework Core. Ứng dụng Windows Forms đóng vai trò Client, sử dụng `HttpClient` để gửi yêu cầu đến API và JWT Bearer Token để xác thực người dùng sau khi đăng nhập.
 
-## Kiến trúc giao diện Buổi 4 (`FormMainShell`)
+## 1. Kiến trúc giao diện Buổi 4 (`FormMainShell`)
 
-Ứng dụng áp dụng kiến trúc đơn khung (**Single-Form Shell Architecture**) thay vì mở nhiều cửa sổ rời rạc. Các Form con được nhúng động vào vùng `panelMainContent` với `TopLevel = false`, `FormBorderStyle = FormBorderStyle.None`, `Dock = DockStyle.Fill`.
+Ứng dụng sử dụng kiến trúc Single-Form Shell, trong đó `FormMainShell` đóng vai trò cửa sổ chính. Các Form chức năng được hiển thị bên trong vùng nội dung `panelMainContent`, giúp việc chuyển đổi giữa các màn hình thuận tiện và thống nhất.
 
-```text
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                                FormMainShell                                │
-├────────────────────┬────────────────────────────────────────────────────────┤
-│  panelSidebar      │  panelTopHeader (lblTitle & lblUserInfo)               │
-│  (Width = 230)     ├────────────────────────────────────────────────────────┤
-│  - MiniMart POS    │                                                        │
-│  - btnPOS          │  panelMainContent                                      │
-│  - btnCategory     │  (Dock = Fill)                                         │
-│  - btnProduct      │                                                        │
-│  - btnCustomer     │  [Vùng nhúng động các Form con nghiệp vụ]              │
-│  - btnReports      │  (FormPOS / FormCategory / FormProduct /               │
-│  - btnUserManage   │   FormCustomer / FormQuickReport / FormUserManagement) │
-│  ────────────────  │                                                        │
-│  - panelUserFooter │                                                        │
-│    (btnLogout)     │                                                        │
-└────────────────────┴────────────────────────────────────────────────────────┘
+Các Form con được nhúng bằng cách thiết lập:
+
+```csharp
+childForm.TopLevel = false;
+childForm.FormBorderStyle = FormBorderStyle.None;
+childForm.Dock = DockStyle.Fill;
 ```
 
-- Khi chuyển màn hình, Form con trước đó được đóng và giải phóng (`Close()` / `Dispose()`), nút menu tương ứng được làm nổi bật (`HighlightActiveButton`), và tiêu đề `lblTitle` được cập nhật đồng bộ.
-- Khi bấm **Đăng xuất**, `SessionManager.Clear()` xóa sạch JWT token, username và role trước khi quay về `FormLogin`.
+### Các khu vực giao diện chính
 
-### Danh sách các Form con động
+- `panelSidebar`: Chứa danh sách chức năng điều hướng.
+- `panelTopHeader`: Hiển thị tiêu đề và thông tin người dùng.
+- `panelMainContent`: Khu vực hiển thị các Form con.
+- `panelUserFooter`: Khu vực thông tin tài khoản và đăng xuất.
 
-| Form con | Mục đích & chức năng chính | Quyền truy cập |
+Khi chuyển màn hình, Form con hiện tại được đóng và giải phóng, sau đó Form mới được hiển thị. Khi đăng xuất, thông tin phiên đăng nhập và JWT Token được xóa trước khi quay lại màn hình đăng nhập.
+
+## 2. Danh sách các Form chức năng
+
+| Form | Chức năng |
+|---|---|
+| `FormLogin` | Đăng nhập và xác thực tài khoản |
+| `FormMainShell` | Giao diện chính và điều hướng chức năng |
+| `FormCategoryManagement` | Quản lý danh mục thực phẩm chay |
+| `FormCustomerManagement` | Quản lý thông tin khách hàng |
+
+Các chức năng quản lý sản phẩm, bán hàng và báo cáo được triển khai theo tiến độ thực tế của dự án.
+
+## 3. Phân quyền người dùng (RBAC)
+
+Hệ thống sử dụng hai vai trò chính:
+
+| Vai trò | Quyền hạn |
+|---|---|
+| Admin | Quản lý danh mục, khách hàng, sản phẩm và các chức năng quản trị được cấp quyền |
+| Cashier | Sử dụng các chức năng phục vụ bán hàng và quản lý khách hàng theo quyền được cấp |
+
+### Cơ chế kiểm soát quyền
+
+1. **Giao diện:** Hiển thị hoặc ẩn chức năng dựa trên vai trò đăng nhập.
+2. **Xử lý sự kiện:** Kiểm tra quyền trước khi thực hiện các thao tác quản lý.
+3. **API:** Sử dụng JWT và `[Authorize]` để xác thực, phân quyền tại máy chủ.
+
+Việc kiểm tra quyền ở API giúp hạn chế trường hợp người dùng bỏ qua giao diện để gọi trực tiếp các endpoint không được phép.
+
+## 4. Công nghệ sử dụng
+
+| Công nghệ | Vai trò |
+|---|---|
+| C# / .NET | Ngôn ngữ và nền tảng phát triển |
+| ASP.NET Core Web API | Xây dựng API |
+| Windows Forms | Xây dựng giao diện người dùng |
+| Entity Framework Core | Truy xuất và quản lý dữ liệu |
+| SQL Server Express | Hệ quản trị cơ sở dữ liệu |
+| HttpClient | Gửi yêu cầu từ WinForms đến API |
+| JWT Bearer | Xác thực và phân quyền |
+| Visual Studio | Môi trường phát triển |
+
+## 5. Các API chính
+
+- **Auth:** Đăng nhập và xác thực người dùng.
+- **Categories:** Thêm, sửa, xóa, tìm kiếm và xem danh mục.
+- **Customers:** Thêm, sửa, xóa, tìm kiếm và xem thông tin khách hàng.
+- **Products:** Quản lý và truy xuất thông tin sản phẩm.
+
+Các API được thiết kế theo phương thức HTTP như GET, POST, PUT và DELETE tùy theo chức năng.
+
+## 6. Hướng dẫn chạy ứng dụng
+
+1. Khởi động SQL Server Express (`.\SQLEXPRESS`).
+2. Mở solution `Mini-SuperMarket-ToThiThanhTruc.sln` bằng Visual Studio.
+3. Cập nhật cơ sở dữ liệu bằng lệnh:
+
+```powershell
+dotnet ef database update --project MiniSupermarket.API\MiniSupermarket.API.csproj --startup-project MiniSupermarket.API\MiniSupermarket.API.csproj
+```
+
+4. Chọn **Multiple startup projects**, thiết lập `Start` cho:
+   - `MiniSupermarket.API`
+   - `MiniSupermarket.WinForms`
+5. Nhấn **F5** để chạy chương trình.
+6. Kiểm thử đăng nhập bằng tài khoản:
+
+| Tài khoản | Mật khẩu | Vai trò |
 |---|---|---|
-| `FormPOS` | Quét mã vạch (Enter), giỏ hàng (65%) & thanh toán (35%), tra cứu SĐT khách hàng tích điểm, tính tiền thừa, phím tắt `F9` và gọi `POST /api/orders/checkout` | Admin, Cashier |
-| `FormCategoryManagement` | Quản lý danh mục nhóm thực phẩm chay (CRUD & tìm kiếm); nút Xóa chỉ dành cho Admin | Admin, Warehouse |
-| `FormProductManagement` | Lọc theo mã vạch/tên và nhóm hàng, hiển thị tồn kho (cảnh báo sắp hết hàng `<= 20`), CRUD sản phẩm đầy đủ | Admin, Warehouse |
-| `FormCustomerManagement` | Quản lý khách hàng thành viên, điểm thưởng và hạng thẻ; nút Xóa chỉ dành cho Admin | Admin, Cashier |
-| `FormQuickReport` | Chọn ngày xem báo cáo nhanh với 3 thẻ KPI màu nổi bật (Tổng số hóa đơn, Tổng doanh thu, Mặt hàng bán chạy nhất) | Admin |
-| `FormUserManagement` | Quản trị danh sách tài khoản, tạo tài khoản mới, đặt lại mật khẩu, khóa/mở khóa tài khoản | Admin |
+| admin | anlac@123 | Admin |
+| cashier01 | cashier@123 | Cashier |
+| warehouse01 | wh@123 | Cashier |
+**Swagger:** `https://localhost:7153/swagger`
 
-## Bảng phân quyền 3 vai trò (RBAC)
+## 📂 7. Cấu trúc thư mục Solution
 
-| Vai trò (Role) | Màn hình khởi chạy mặc định | Các Form được cấp phép mở | Quyền hạn bị chặn |
-|---|---|---|---|
-| **Admin** | `FormCategoryManagement` | `FormPOS`, `FormCategoryManagement`, `FormProductManagement`, `FormCustomerManagement`, `FormQuickReport`, `FormUserManagement` | Không bị chặn (toàn quyền hệ thống) |
-| **Cashier** | `FormPOS` | `FormPOS`, `FormCustomerManagement` | Danh mục, Sản phẩm & Kho, Báo cáo doanh thu, Quản trị tài khoản |
-| **Warehouse** | `FormProductManagement` | `FormProductManagement`, `FormCategoryManagement` | Bán hàng POS, Khách hàng, Báo cáo doanh thu, Quản trị tài khoản |
+```text
+Mini-SuperMarket-ToThiThanhTruc/
+│
+├── MiniSupermarket.API/
+│   ├── Controllers/
+│   │   ├── AuthController.cs
+│   │   ├── CategoriesController.cs
+│   │   ├── CustomersController.cs
+│   │   ├── OrdersController.cs
+│   │   ├── ProductsController.cs
+│   │   ├── ReportsController.cs
+│   │   └── UsersController.cs
+│   │
+│   ├── Data/
+│   │   └── SupermarketDbContext.cs
+│   ├── Migrations/
+│   ├── Models/
+│   ├── Properties/
+│   ├── appsettings.json
+│   └── Program.cs
+│
+├── MiniSupermarket.WinForms/
+│   ├── Models/
+│   │   └── Dtos.cs
+│   ├── Services/
+│   ├── SessionManager.cs
+│   ├── Program.cs
+│   ├── FormLogin.cs
+│   ├── FormMainShell.cs
+│   ├── FormMainShell.Designer.cs
+│   ├── FormCategoryManagement.cs
+│   └── FormCustomerManagement.cs
+│
+├── Mini-SuperMarket-ToThiThanhTruc.sln
+└── README.md
+```
 
-### Bảo vệ phân quyền đa lớp (Defense-in-Depth)
-
-1. **Lớp giao diện (Sidebar)**: `ApplyRolePermissions` ẩn các nút chức năng không thuộc vai trò.
-2. **Lớp hành động (Action-level)**: Mỗi sự kiện click trong `FormMainShell` (đặc biệt `btnReports_Click`) kiểm tra lại `SessionManager.CurrentRole` trước khi mở Form con.
-3. **Lớp máy chủ (Backend API)**: Các endpoint nhạy cảm yêu cầu JWT hợp lệ kèm `[Authorize(Roles = ...)]`:
-   - `ProductsController`: `GET` yêu cầu đăng nhập; `POST`/`PUT`/`DELETE` chỉ `Admin,Warehouse`.
-   - `OrdersController`: `POST /api/orders/checkout` chỉ `Admin,Cashier`.
-   - `ReportsController`: `GET /api/reports/quick` chỉ `Admin`.
-   - `UsersController`: toàn bộ chỉ `Admin`.
-
-## API và tài khoản kiểm thử (15 tài khoản An Lạc)
-
-| Nhóm | Tài khoản | Mật khẩu | Trạng thái |
-|---|---|---|---|
-| Admin | `admin`, `manager01` | `anlac@123` | Hoạt động |
-| Cashier | `cashier01` đến `cashier09` | `cashier@123` | Hoạt động |
-| Warehouse | `warehouse01` đến `warehouse03` | `wh@123` | Hoạt động |
-| Khóa | `staff_lock` | `lock@123` | Đã khóa (`IsActive = false`) |
-
-Các endpoint chính:
-
-- **Auth**: `POST /api/auth/login`
-- **Categories**: `GET`, `GET /{id}`, `GET /search?keyword=...`, `POST`, `PUT /{id}`, `DELETE /{id}`
-- **Products**: `GET` (lọc `keyword`, `categoryId`), `GET /with-category`, `GET /{id}`, `GET /barcode/{barcode}`, `POST`, `PUT /{id}`, `DELETE /{id}`
-- **Customers**: `GET`, `GET /{id}`, `GET /phone/{phone}`, `GET /search?keyword=...`, `POST`, `PUT /{id}`, `DELETE /{id}`
-- **Orders**: `POST /api/orders/checkout` (chạy trong EF Core transaction: trừ tồn kho, tạo hóa đơn & chi tiết, cộng điểm và cập nhật hạng thành viên)
-- **Reports**: `GET /api/reports/quick?date=YYYY-MM-DD` (chỉ Admin; dữ liệu hóa đơn mẫu nằm trong khoảng `01/10/2026 – 07/10/2026`)
-- **Users**: `GET`, `POST`, `PUT /{id}/password`, `PATCH /{id}/status` (mật khẩu lưu bằng PBKDF2, không thể tự khóa chính mình)
-
-## Chạy ứng dụng
-
-Mở Solution `Mini-SuperMarket-ToThiThanhTruc.sln` trong Visual Studio, đặt `MiniSupermarket.API` và `MiniSupermarket.WinForms` làm **Multiple startup projects** rồi nhấn Run. Nếu cổng HTTPS API khác `7153`, cập nhật `ApiClientService.Client.BaseAddress` trong `SessionManage.cs` cho khớp `launchSettings.json`.
+**Lưu ý:** Đây là cây thư mục dựa trên những file đã được đề cập. Hãy bổ sung các Form và thư mục khác theo đúng cấu trúc thực tế trong Solution Explorer của bạn.
 
 ## Tác giả
 
