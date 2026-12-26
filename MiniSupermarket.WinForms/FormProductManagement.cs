@@ -308,8 +308,43 @@ namespace MiniSupermarket.WinForms
 
         private async void FormProductManagement_Load(object? sender, EventArgs e)
         {
+            ApplyRolePermissions();
             await LoadCategoriesToComboAsync();
             await LoadProductsAsync();
+        }
+
+        private static bool CanManageProducts()
+        {
+            return string.Equals(SessionManager.CurrentRole, "Admin", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(SessionManager.CurrentRole, "Warehouse", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void ApplyRolePermissions()
+        {
+            bool canEdit = CanManageProducts();
+            if (canEdit) return;
+
+            btnAdd.Enabled = false;
+            btnUpdate.Enabled = false;
+            btnDelete.Enabled = false;
+
+            Color disabledColor = Color.FromArgb(148, 163, 184);
+            btnAdd.BackColor = disabledColor;
+            btnUpdate.BackColor = disabledColor;
+            btnDelete.BackColor = disabledColor;
+            btnAdd.Cursor = Cursors.Default;
+            btnUpdate.Cursor = Cursors.Default;
+            btnDelete.Cursor = Cursors.Default;
+
+            txtBarcode.ReadOnly = true;
+            txtProductName.ReadOnly = true;
+            txtBarcode.BackColor = Color.FromArgb(241, 245, 249);
+            txtProductName.BackColor = Color.FromArgb(241, 245, 249);
+            nudPrice.Enabled = false;
+            nudStock.Enabled = false;
+            cboCategory.Enabled = false;
+
+            Text = "Tra cứu Sản phẩm (Chỉ xem)";
         }
 
         private HttpRequestMessage CreateRequest(HttpMethod method, string endpoint, object? body = null)
@@ -385,9 +420,10 @@ namespace MiniSupermarket.WinForms
                 dgvProducts.DataSource = products;
 
                 int lowStockCount = products.FindAll(p => p.StockQuantity <= 20).Count;
-                lblStatus.Text = lowStockCount > 0
+                string statusText = lowStockCount > 0
                     ? $"{products.Count} sản phẩm ({lowStockCount} sắp hết hàng)"
                     : $"{products.Count} sản phẩm";
+                lblStatus.Text = CanManageProducts() ? statusText : $"{statusText} • Chỉ xem";
             }
             catch (Exception ex)
             {
@@ -427,6 +463,11 @@ namespace MiniSupermarket.WinForms
 
         private async void btnAdd_Click(object? sender, EventArgs e)
         {
+            if (!CanManageProducts())
+            {
+                MessageBox.Show("Bạn chỉ có quyền xem và tìm kiếm sản phẩm!", "Từ chối", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                return;
+            }
             if (string.IsNullOrWhiteSpace(txtBarcode.Text) || string.IsNullOrWhiteSpace(txtProductName.Text))
             {
                 MessageBox.Show("Mã vạch và tên sản phẩm không được để trống!", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -479,6 +520,11 @@ namespace MiniSupermarket.WinForms
 
         private async void btnUpdate_Click(object? sender, EventArgs e)
         {
+            if (!CanManageProducts())
+            {
+                MessageBox.Show("Bạn chỉ có quyền xem và tìm kiếm sản phẩm!", "Từ chối", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                return;
+            }
             if (!int.TryParse(txtId.Text, out int id))
             {
                 MessageBox.Show("Vui lòng chọn sản phẩm cần cập nhật!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -535,6 +581,11 @@ namespace MiniSupermarket.WinForms
 
         private async void btnDelete_Click(object? sender, EventArgs e)
         {
+            if (!CanManageProducts())
+            {
+                MessageBox.Show("Bạn chỉ có quyền xem và tìm kiếm sản phẩm!", "Từ chối", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                return;
+            }
             if (!int.TryParse(txtId.Text, out int id))
             {
                 MessageBox.Show("Vui lòng chọn sản phẩm cần xóa!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);

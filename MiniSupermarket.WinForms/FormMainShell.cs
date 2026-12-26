@@ -22,6 +22,7 @@ namespace MiniSupermarket.WinForms
         private Label lblUserInfo = null!;
 
         private Button btnPOS = null!;
+        private Button btnOrders = null!;
         private Button btnCategory = null!;
         private Button btnProduct = null!;
         private Button btnCustomer = null!;
@@ -143,13 +144,15 @@ namespace MiniSupermarket.WinForms
 
             // Các nút menu điều hướng
             btnPOS = CreateMenuButton("🛒  Bán hàng (POS)", 90);
-            btnCategory = CreateMenuButton("📁  Quản lý Danh mục", 140);
-            btnProduct = CreateMenuButton("📦  Quản lý Sản phẩm", 190);
-            btnCustomer = CreateMenuButton("👥  Quản lý Khách hàng", 240);
-            btnReports = CreateMenuButton("📊  Báo cáo Doanh thu", 290);
-            btnUserManage = CreateMenuButton("🛡  Quản trị Tài khoản", 340);
+            btnOrders = CreateMenuButton("🧾  Hóa đơn & Chi tiết", 140);
+            btnCategory = CreateMenuButton("📁  Quản lý Danh mục", 190);
+            btnProduct = CreateMenuButton("📦  Quản lý Sản phẩm", 240);
+            btnCustomer = CreateMenuButton("👥  Quản lý Khách hàng", 290);
+            btnReports = CreateMenuButton("📊  Báo cáo Doanh thu", 340);
+            btnUserManage = CreateMenuButton("🛡  Quản trị Tài khoản", 390);
 
             btnPOS.Click += btnPOS_Click;
+            btnOrders.Click += btnOrders_Click;
             btnCategory.Click += btnCategory_Click;
             btnProduct.Click += btnProduct_Click;
             btnCustomer.Click += btnCustomer_Click;
@@ -323,6 +326,7 @@ namespace MiniSupermarket.WinForms
             {
                 case "ADMIN":
                     btnPOS.Visible = true;
+                    btnOrders.Visible = true;
                     btnCategory.Visible = true;
                     btnProduct.Visible = true;
                     btnCustomer.Visible = true;
@@ -332,15 +336,17 @@ namespace MiniSupermarket.WinForms
 
                 case "CASHIER":
                     btnPOS.Visible = true;
+                    btnOrders.Visible = true;
+                    btnProduct.Visible = true;
                     btnCustomer.Visible = true;
                     btnCategory.Visible = false;
-                    btnProduct.Visible = false;
                     btnReports.Visible = false;
                     btnUserManage.Visible = false;
                     break;
 
                 case "WAREHOUSE":
                     btnPOS.Visible = false;
+                    btnOrders.Visible = false;
                     btnCustomer.Visible = false;
                     btnReports.Visible = false;
                     btnUserManage.Visible = false;
@@ -355,7 +361,31 @@ namespace MiniSupermarket.WinForms
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
                     Close();
-                    break;
+                    return;
+            }
+
+            ArrangeSidebarButtons();
+        }
+
+        private void ArrangeSidebarButtons()
+        {
+            Button[] orderedButtons =
+            {
+                btnPOS,
+                btnOrders,
+                btnCategory,
+                btnProduct,
+                btnCustomer,
+                btnReports,
+                btnUserManage
+            };
+
+            int top = 90;
+            foreach (var btn in orderedButtons)
+            {
+                if (!btn.Visible) continue;
+                btn.Location = new Point(5, top);
+                top += 50;
             }
         }
 
@@ -413,15 +443,29 @@ namespace MiniSupermarket.WinForms
             OpenChildForm(new FormPOS(), "HỆ THỐNG QUẦY BÁN HÀNG & THU NGÂN (POS)", btnPOS);
         }
 
-        // 3. Quản lý Sản phẩm (Admin & Warehouse)
-        private void btnProduct_Click(object? sender, EventArgs e)
+        // 2b. Tra cứu Hóa đơn & Chi tiết Đơn hàng (Admin & Cashier)
+        private void btnOrders_Click(object? sender, EventArgs e)
         {
-            if (!HasRole("Admin", "Warehouse"))
+            if (!HasRole("Admin", "Cashier"))
             {
-                MessageBox.Show("Bạn không có quyền quản lý sản phẩm và kho hàng!", "Từ chối", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                MessageBox.Show("Bạn không có quyền xem hóa đơn và chi tiết đơn hàng!", "Từ chối", MessageBoxButtons.OK, MessageBoxIcon.Stop);
                 return;
             }
-            OpenChildForm(new FormProductManagement(), "QUẢN LÝ THÔNG TIN SẢN PHẨM & KHO HÀNG", btnProduct);
+            OpenChildForm(new FormOrderManagement(), "TRA CỨU HÓA ĐƠN & CHI TIẾT ĐƠN HÀNG", btnOrders);
+        }
+
+        // 3. Quản lý Sản phẩm (Admin & Warehouse: toàn quyền; Cashier: chỉ xem & tìm kiếm)
+        private void btnProduct_Click(object? sender, EventArgs e)
+        {
+            if (!HasRole("Admin", "Warehouse", "Cashier"))
+            {
+                MessageBox.Show("Bạn không có quyền truy cập sản phẩm và kho hàng!", "Từ chối", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                return;
+            }
+            string title = HasRole("Admin", "Warehouse")
+                ? "QUẢN LÝ THÔNG TIN SẢN PHẨM & KHO HÀNG"
+                : "TRA CỨU THÔNG TIN SẢN PHẨM (CHỈ XEM)";
+            OpenChildForm(new FormProductManagement(), title, btnProduct);
         }
 
         // 4. Quản lý Khách hàng (Admin & Cashier)

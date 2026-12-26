@@ -16,6 +16,131 @@ public sealed class OrdersController : ControllerBase
 
     public OrdersController(SupermarketDbContext db) => _db = db;
 
+    [HttpGet]
+    public async Task<IActionResult> GetOrders(
+        [FromQuery] string? keyword = null,
+        [FromQuery] DateOnly? fromDate = null,
+        [FromQuery] DateOnly? toDate = null)
+    {
+        var query = _db.Orders
+            .AsNoTracking()
+            .Include(o => o.Customer)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var term = keyword.Trim();
+            query = query.Where(o =>
+                o.OrderCode.Contains(term) ||
+                o.CashierUsername.Contains(term) ||
+                (o.Customer != null && (o.Customer.CustomerName.Contains(term) || o.Customer.PhoneNumber.Contains(term))));
+        }
+
+        if (fromDate.HasValue)
+        {
+            var start = fromDate.Value.ToDateTime(TimeOnly.MinValue);
+            query = query.Where(o => o.CreatedDate >= start);
+        }
+
+        if (toDate.HasValue)
+        {
+            var end = toDate.Value.ToDateTime(TimeOnly.MinValue).AddDays(1);
+            query = query.Where(o => o.CreatedDate < end);
+        }
+
+        var orders = await query
+            .OrderByDescending(o => o.CreatedDate)
+            .ThenByDescending(o => o.OrderId)
+            .Select(o => new
+            {
+                o.OrderId,
+                o.OrderCode,
+                o.CreatedDate,
+                o.CustomerId,
+                CustomerName = o.Customer != null ? o.Customer.CustomerName : "Khách vãng lai",
+                CustomerPhone = o.Customer != null ? o.Customer.PhoneNumber : "",
+                o.CashierUsername,
+                o.TotalItems,
+                o.FinalAmount,
+                o.RewardPoints
+            })
+            .ToListAsync();
+
+        return Ok(orders);
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> GetOrderById(int id)
+    {
+        var order = await _db.Orders
+            .AsNoTracking()
+            .Include(o => o.Customer)
+            .Include(o => o.OrderDetails)
+                .ThenInclude(d => d.Product)
+            .Where(o => o.OrderId == id)
+            .Select(o => new
+            {
+                o.OrderId,
+                o.OrderCode,
+                o.CreatedDate,
+                o.CustomerId,
+                CustomerName = o.Customer != null ? o.Customer.CustomerName : "Khách vãng lai",
+                CustomerPhone = o.Customer != null ? o.Customer.PhoneNumber : "",
+                o.CashierUsername,
+                o.TotalItems,
+                o.FinalAmount,
+                o.RewardPoints,
+                OrderDetails = o.OrderDetails
+                    .OrderBy(d => d.OrderDetailId)
+                    .Select(d => new
+                    {
+                        d.OrderDetailId,
+                        d.OrderId,
+                        d.ProductId,
+                        Barcode = d.Product != null ? d.Product.Barcode : "",
+                        ProductName = d.Product != null ? d.Product.ProductName : $"Sản phẩm #{d.ProductId}",
+                        d.Quantity,
+                        d.UnitPrice,
+                        d.LineTotal
+                    })
+                    .ToList()
+            })
+            .FirstOrDefaultAsync();
+
+        if (order == null)
+            return NotFound(new { message = $"Không tìm thấy hóa đơn ID = {id}!" });
+
+        return Ok(order);
+    }
+
+    [HttpGet("{id:int}/details")]
+    public async Task<IActionResult> GetOrderDetails(int id)
+    {
+        var exists = await _db.Orders.AsNoTracking().AnyAsync(o => o.OrderId == id);
+        if (!exists)
+            return NotFound(new { message = $"Không tìm thấy hóa đơn ID = {id}!" });
+
+        var details = await _db.OrderDetails
+            .AsNoTracking()
+            .Include(d => d.Product)
+            .Where(d => d.OrderId == id)
+            .OrderBy(d => d.OrderDetailId)
+            .Select(d => new
+            {
+                d.OrderDetailId,
+                d.OrderId,
+                d.ProductId,
+                Barcode = d.Product != null ? d.Product.Barcode : "",
+                ProductName = d.Product != null ? d.Product.ProductName : $"Sản phẩm #{d.ProductId}",
+                d.Quantity,
+                d.UnitPrice,
+                d.LineTotal
+            })
+            .ToListAsync();
+
+        return Ok(details);
+    }
+
     [HttpPost("checkout")]
     public async Task<IActionResult> Checkout([FromBody] CheckoutRequest request)
     {

@@ -136,9 +136,9 @@ namespace MiniSupermarket.WinForms
             };
             noteCard.Controls.Add(new Label
             {
-                Text = "Lưu ý kiểm thử:\n" +
-                       "• Màn hình này được bảo vệ hai lớp (Defense-in-Depth): ẩn nút trên Sidebar, kiểm tra Role trong sự kiện bấm nút và xác thực [Authorize(Roles = \"Admin\")] tại API.\n" +
-                       "• Dữ liệu hóa đơn mẫu ban đầu nằm trong khoảng ngày 01/10/2026 – 07/10/2026 (hoặc hóa đơn vừa thanh toán từ quầy POS).",
+                //Text = "Lưu ý kiểm thử:\n" +
+                //       "• Màn hình này được bảo vệ hai lớp (Defense-in-Depth): ẩn nút trên Sidebar, kiểm tra Role trong sự kiện bấm nút và xác thực [Authorize(Roles = \"Admin\")] tại API.\n" +
+                //       "• Dữ liệu hóa đơn mẫu ban đầu nằm trong khoảng ngày 01/10/2026 – 07/10/2026 (hoặc hóa đơn vừa thanh toán từ quầy POS).",
                 Dock = DockStyle.Fill,
                 ForeColor = Color.FromArgb(71, 85, 105),
                 Font = new Font("Segoe UI", 9.5f)
