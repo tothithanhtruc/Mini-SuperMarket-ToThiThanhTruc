@@ -7,21 +7,6 @@
 ---
 
 ## 1. Nội dung thực hiện theo từng buổi
-
-### Buổi 4: Kiến trúc giao diện (`FormMainShell`) & Phân quyền RBAC
-Ứng dụng sử dụng kiến trúc **Single-Form Shell**, trong đó `FormMainShell` đóng vai trò cửa sổ chính. Các Form chức năng được nhúng bên trong vùng nội dung `panelMainContent`:
-
-```csharp
-childForm.TopLevel = false;
-childForm.FormBorderStyle = FormBorderStyle.None;
-childForm.Dock = DockStyle.Fill;
-```
-
-- `panelSidebar`: Chứa danh sách chức năng điều hướng.
-- `panelTopHeader`: Hiển thị tiêu đề và thông tin người dùng.
-- `panelMainContent`: Khu vực hiển thị các Form con.
-- `panelUserFooter`: Khu vực thông tin tài khoản và đăng xuất.
-
 ### Buổi 5: ADO.NET nâng cao, Stored Procedure & Giao dịch POS Checkout
 - **Tiết 1 (ADO.NET căn bản):** Thực hành kết nối SQL Server qua `SqlConnection`, chống SQL Injection bằng `SqlParameter`, sử dụng `ExecuteScalar()`, `ExecuteNonQuery()` và `ExecuteReader()`.
 - **Tiết 2 (Tra cứu & DataTable):** Xây dựng `AdoProductController` với API tra cứu mã vạch (Connected Mode) và tải bộ đệm `DataTable` (Disconnected Mode), lọc tồn kho và thống kê theo danh mục.
